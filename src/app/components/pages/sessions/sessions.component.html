@@ -1,0 +1,143 @@
+<main class="mx-auto max-w-5xl p-6">
+  <!-- ── Page header ─────────────────────────────────────────────────── -->
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold">Movie Sessions</h1>
+    <p class="mt-1 text-gray-500">
+      Browse upcoming screenings and check seat availability in the hall.
+    </p>
+  </header>
+
+  <!-- ── Loading / error states ──────────────────────────────────────── -->
+  @if (isLoading()) {
+    <div class="flex items-center gap-3 rounded-lg border border-gray-200 p-6 text-gray-500">
+      <i class="pi pi-spin pi-spinner text-xl" aria-hidden="true"></i>
+      <span>Loading sessions…</span>
+    </div>
+  } @else if (error()) {
+    <div class="rounded-lg border border-red-200 bg-red-50 p-6 text-red-700">
+      <i class="pi pi-exclamation-triangle mr-2" aria-hidden="true"></i>
+      {{ error() }}
+    </div>
+  } @else {
+    <!-- ── Sessions grouped by movie ─────────────────────────────────── -->
+    <section aria-labelledby="sessions-heading">
+      <h2 id="sessions-heading" class="mb-4 text-xl font-semibold">
+        Now Showing
+        <span class="ml-2 align-middle text-sm font-normal text-gray-500">
+          {{ sessionsCount() }} sessions
+        </span>
+      </h2>
+
+      <div class="flex flex-col gap-6">
+        @for (group of movieGroups(); track group.movie?.id ?? $index) {
+          <article class="flex gap-5 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <!-- Movie poster -->
+            @if (group.movie?.posterUrl; as posterUrl) {
+              <img
+                [src]="posterUrl"
+                [alt]="group.movie?.title + ' poster'"
+                class="h-44 w-30 shrink-0 rounded-lg object-cover"
+              />
+            }
+
+            <div class="min-w-0 flex-1">
+              <!-- Movie info -->
+              <h3 class="text-lg font-semibold">
+                {{ group.movie?.title ?? 'Unknown movie' }}
+              </h3>
+
+              @if (group.movie; as movie) {
+                <p class="mt-0.5 text-sm text-gray-500">
+                  {{ movie.releaseYear }} · {{ movie.ageRating }} ·
+                  <i class="pi pi-star-fill text-xs text-amber-400" aria-hidden="true"></i>
+                  {{ movie.rating }}
+                </p>
+                <p class="mt-1 text-sm text-gray-400">{{ movie.genres.join(', ') }}</p>
+              }
+
+              <!-- Sessions of this movie -->
+              <ul class="mt-4 flex flex-wrap gap-3">
+                @for (session of group.sessions; track session.id) {
+                  <li>
+                    <a
+                      [routerLink]="['/', session.id]"
+                      (click)="selectSession(session)"
+                      class="block rounded-lg border border-gray-200 px-4 py-2 transition hover:border-blue-400 hover:bg-blue-50"
+                    >
+                      <span class="block text-base font-semibold">
+                        {{ formatTime(session.time) }}
+                      </span>
+                      <span class="block text-xs text-gray-500">{{ session.date }}</span>
+                      <span class="mt-1 block text-xs text-gray-500">
+                        {{ session.format ? formatLabels[session.format] : '—' }} ·
+                        {{ session.language ? languageLabels[session.language] : '—' }}
+                      </span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            </div>
+          </article>
+        } @empty {
+          <p class="text-gray-500">No sessions are scheduled at the moment.</p>
+        }
+      </div>
+    </section>
+
+    <!-- ── Hall overview (places) ────────────────────────────────────── -->
+    <section aria-labelledby="hall-heading" class="mt-10">
+      <h2 id="hall-heading" class="mb-4 text-xl font-semibold">Hall Overview</h2>
+
+      <!-- Availability statistics -->
+      <div class="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div class="rounded-lg border border-gray-200 p-4 text-center">
+          <p class="text-2xl font-bold">{{ totalPlaces() }}</p>
+          <p class="text-sm text-gray-500">Total seats</p>
+        </div>
+        <div class="rounded-lg border border-gray-200 p-4 text-center">
+          <p class="text-2xl font-bold text-green-600">{{ availablePlaces() }}</p>
+          <p class="text-sm text-gray-500">Available</p>
+        </div>
+        <div class="rounded-lg border border-gray-200 p-4 text-center">
+          <p class="text-2xl font-bold text-red-500">{{ occupiedPlaces() }}</p>
+          <p class="text-sm text-gray-500">Occupied</p>
+        </div>
+        <div class="rounded-lg border border-gray-200 p-4 text-center">
+          <p class="text-2xl font-bold text-gray-400">{{ deactivatedPlaces() }}</p>
+          <p class="text-sm text-gray-500">Deactivated</p>
+        </div>
+      </div>
+
+      <!-- Seat map -->
+      <div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div class="screen mx-auto mb-6">SCREEN</div>
+
+        <div class="flex flex-col items-center gap-2">
+          @for (hallRow of rows(); track hallRow.row) {
+            <div class="flex items-center gap-2">
+              <span class="w-12 text-right text-xs text-gray-400">Row {{ hallRow.row }}</span>
+              @for (seat of hallRow.seats; track seat.id) {
+                <span
+                  class="seat"
+                  [class]="seatClass(seat)"
+                  [title]="
+                    'Row ' + seat.row + ', seat ' + seat.number + (seat.comment ? ' — ' + seat.comment : '')
+                  "
+                >
+                  {{ seat.number }}
+                </span>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Legend -->
+        <div class="mt-6 flex justify-center gap-6 text-sm text-gray-500">
+          <span><span class="seat seat--available mr-1"></span> Available</span>
+          <span><span class="seat seat--occupied mr-1"></span> Occupied</span>
+          <span><span class="seat seat--deactivated mr-1"></span> Deactivated</span>
+        </div>
+      </div>
+    </section>
+  }
+</main>
